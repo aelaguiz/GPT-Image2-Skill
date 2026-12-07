@@ -21,6 +21,7 @@ import argparse
 import base64
 import binascii
 import io
+import json
 import os
 import re
 import sys
@@ -296,6 +297,10 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    # One `usage {json}` line per request on stderr, so callers that log spend (the theme builder's gpt_image_run.py) can count it.
+    usage = getattr(result, "usage", None)
+    if usage is not None:
+        print("usage " + json.dumps({"usage": usage.model_dump() if hasattr(usage, "model_dump") else usage}), file=sys.stderr)
     for path in paths:
         print(path)
     return 0

@@ -60,7 +60,9 @@ def api(monkeypatch):
                                       image_format=body.get("output_format", "png").upper())).decode()
         count = int(body["n"]) if options["count"] is None else options["count"]
         return httpx2.Response(200, json={"created": 1, "data": [{"b64_json": encoded}] * count,
-                                         "quality": body["quality"], "size": body["size"]})
+                                         "quality": body["quality"], "size": body["size"],
+                                         "usage": {"input_tokens": 12, "output_tokens": 340, "total_tokens": 352,
+                                                   "input_tokens_details": {"text_tokens": 12, "image_tokens": 0}}})
 
     def client(**kwargs):
         assert kwargs == {"max_retries": 0}
@@ -82,7 +84,10 @@ def test_default_request_and_saved_output(api, tmp_path, capsys):
     assert body["quality"] == "high" and body["size"] == "1024x1024"
     assert body["moderation"] == "low"
     assert "input_fidelity" not in body and "output_compression" not in body
-    assert capsys.readouterr().out.strip() == str(target)
+    captured = capsys.readouterr()
+    assert captured.out.strip() == str(target)
+    usage_lines = [line for line in captured.err.splitlines() if line.startswith("usage ")]
+    assert len(usage_lines) == 1 and json.loads(usage_lines[0][len("usage "):])["usage"]["total_tokens"] == 352
     with Image.open(target) as image:
         assert image.format == "PNG" and image.size == (1024, 1024)
 
