@@ -107,6 +107,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--format", dest="output_format", choices=["png", "jpeg", "webp"], help="Output encoding; otherwise inferred from the filename, default png.")
     p.add_argument("--compression", dest="output_compression", type=int, help="0–100, JPEG/WebP only. Omitted by default.")
     p.add_argument("--user", help="Optional end-user identifier passed to OpenAI.")
+    p.add_argument("--queue", type=Path, metavar="DIR", default=os.environ.get("IMAGE_QUEUE") or None, help="Save the request in DIR instead of drawing it; `gpt-image draw-queue DIR [--wait]` then draws the queue at half price, within 24 hours. Requires -f. Default: $IMAGE_QUEUE.")
     return p.parse_args(argv)
 
 
@@ -269,12 +270,19 @@ def write_outputs(
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["draw-queue"]:
+        from gpt_image_cli import queue_runs
+        return queue_runs.draw(argv[1:])
     args = parse_args(argv)
     try:
         out_path = validate_args(args)
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.queue:
+        from gpt_image_cli import queue_runs
+        return queue_runs.queue(args, out_path)
     _load_env_chain()
     if not os.environ.get("OPENAI_API_KEY"):
         print("error: OPENAI_API_KEY is not set in the environment, .env, or ~/.env. Configure it locally and retry.", file=sys.stderr)

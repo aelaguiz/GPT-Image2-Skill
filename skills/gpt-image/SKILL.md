@@ -40,6 +40,17 @@ The launcher resolves repo-local Python module → installed module → PATH com
 
 Keep setup proportional to the request. Use existing tools and credentials. Do not overwrite shared skill folders or create secret files during ordinary generation. A requested setup/update authorizes the corresponding installation work. This skill owns direct Images API execution. If the user chooses a host-managed image tool, use that tool's contract and report only the model selection it actually exposes. Do not promise that a host's generic image tool selects Flare or Sunburst. Extracting a reusable prompt from an image without generating an output belongs to `get-prompt-from-image`.
 
+## Half price for runs that can wait
+
+OpenAI's Batch API draws the same pictures on the same models at half price. Use it for about 20 or more pictures nobody is waiting on: results usually come sooner but can take up to 24 hours. Draw live when someone is waiting or when each picture decides the next, and draw the first few live to check the prompt.
+
+```bash
+gpt-image -p 'YOUR BRIEF' -f image.png --queue run/   # saves the request; or set IMAGE_QUEUE=run/ for a whole script
+gpt-image draw-queue run/ --wait                      # sends the queue, then writes each picture to its -f path
+```
+
+Queueing needs `-f` but no key; `draw-queue` needs `OPENAI_API_KEY`. Without `--wait` it makes one pass and exits `3` while pictures are still waiting; run it again to collect. A script that reads a picture right after drawing it has to be split at that point.
+
 ## Controls that change the result
 
 | Control | CLI behavior |

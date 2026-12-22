@@ -7,6 +7,7 @@
 - Rewrite the skill around clear briefs, inspected reference roles, retained accepted edits and visual verification. Add current model/API and reference-image guides; preserve useful craft and label the old cookbook/gallery as historical.
 - Add ten live-tested 2.5 feature recipes, twelve portable original reference drawings, actual output/usage records and inspected previews. Complete 22 live requests, including an Image 2 baseline and a focused identity correction; document observed edit/alpha limitations without claiming a general benchmark.
 - Align English/Chinese current guidance, plugin/package metadata and contributor rules. Add request/output/launcher regression tests and raise the inspected SDK floor to 3.9.0 with Pillow validation.
+- Add half-price runs through OpenAI's Batch API: `--queue DIR` (or `IMAGE_QUEUE`) saves requests and `gpt-image draw-queue DIR [--wait]` draws them within 24 hours.
 
 ## v0.2.0 — 2026-04-25
 
