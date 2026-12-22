@@ -42,14 +42,15 @@ Keep setup proportional to the request. Use existing tools and credentials. Do n
 
 ## Half price for runs that can wait
 
-OpenAI's Batch API draws the same pictures on the same models at half price. Use it for about 20 or more pictures nobody is waiting on: results usually come sooner but can take up to 24 hours. Draw live when someone is waiting or when each picture decides the next, and draw the first few live to check the prompt.
+OpenAI's Batch API draws the same pictures on the same models at half price, but promises them only within 24 hours. Draw live when someone is waiting.
+
+- **`--half-price`** (or `IMAGE_HALF_PRICE=1`): for a script that checks each picture as it goes. The command waits, then behaves like a live call. Each picture usually takes up to a few minutes, so run several at once and in the background.
+- **`--queue DIR`** (or `IMAGE_QUEUE=DIR`): for a set of pictures nobody checks one by one. It needs `-f` and saves each request; draw the first few live to check the prompt. Then `draw-queue` sends them all and writes each picture to its `-f` path. Without `--wait` it makes one pass and exits `3` while some are waiting; run it again to collect.
 
 ```bash
-gpt-image -p 'YOUR BRIEF' -f image.png --queue run/   # saves the request; or set IMAGE_QUEUE=run/ for a whole script
-gpt-image draw-queue run/ --wait                      # sends the queue, then writes each picture to its -f path
+gpt-image -p 'YOUR BRIEF' -f image.png --half-price
+gpt-image -p 'YOUR BRIEF' -f image.png --queue run/ && gpt-image draw-queue run/ --wait
 ```
-
-Queueing needs `-f` but no key; `draw-queue` needs `OPENAI_API_KEY`. Without `--wait` it makes one pass and exits `3` while pictures are still waiting; run it again to collect. A script that reads a picture right after drawing it has to be split at that point.
 
 ## Controls that change the result
 
