@@ -108,6 +108,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--compression", dest="output_compression", type=int, help="0–100, JPEG/WebP only. Omitted by default.")
     p.add_argument("--user", help="Optional end-user identifier passed to OpenAI.")
     p.add_argument("--queue", type=Path, metavar="DIR", default=os.environ.get("IMAGE_QUEUE") or None, help="Save the request in DIR instead of drawing it; `gpt-image draw-queue DIR [--wait]` then draws the queue at half price, within 24 hours. Requires -f. Default: $IMAGE_QUEUE.")
+    p.add_argument("--half-price", action="store_true", default=os.environ.get("IMAGE_HALF_PRICE") == "1", help="Draw at half price through the Batch API and wait for the picture: usually a few minutes, up to 24 hours. --queue wins if both are set. IMAGE_HALF_PRICE=1 turns it on.")
     return p.parse_args(argv)
 
 
@@ -289,7 +290,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         with OpenAI(max_retries=0) as client:  # No hidden retries of billable image requests.
-            result = call_edit(client, args) if args.image else call_generate(client, args)
+            if args.half_price:
+                from gpt_image_cli import queue_runs
+                result = queue_runs.half_price(client, args)
+            else:
+                result = call_edit(client, args) if args.image else call_generate(client, args)
         paths = write_outputs(
             result.data or [], out_path, args.n, expected_format=args.output_format,
             transparent=args.background == "transparent", expected_size=args.size,

@@ -4,6 +4,7 @@
 `gpt-image draw-queue DIR [--wait]` sends what is queued and collects what has
 finished, moving each request to DIR/done or DIR/failed with its usage and cost.
 Exit codes: 0 all done, 1 finished but some failed, 2 bad input, 3 some waiting.
+`gpt-image … --half-price` sends one request as its own batch and waits for it.
 """
 from __future__ import annotations
 
@@ -12,12 +13,17 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import time
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from openai.types import ImagesResponse
+
 from gpt_image_cli import cli
+
+FINAL = ("completed", "expired", "cancelled", "failed")
 
 
 def _write_whole(path: Path, data: bytes) -> None:
@@ -31,6 +37,76 @@ def _save(path: Path, value: dict) -> None:
     _write_whole(path, json.dumps(value, indent=1).encode())
 
 
+def _record(args: argparse.Namespace) -> tuple[str, dict, list[Path], Path | None]:
+    """What a live call would send: its endpoint, body, input pictures and mask."""
+    body = {}
+    recorder = SimpleNamespace(images=SimpleNamespace(generate=body.update, edit=body.update))
+    (cli.call_edit if args.image else cli.call_generate)(recorder, args)
+    body.update(body.pop("extra_body", {}))
+    images, mask = body.pop("image", []), body.pop("mask", None)
+    url = "/v1/images/edits" if images else "/v1/images/generations"
+    return url, body, [Path(h.name) for h in images], Path(mask.name) if mask else None
+
+
+def _upload(client, path: Path) -> dict:
+    uploaded = client.files.create(
+        file=path, purpose="vision", expires_after={"anchor": "created_at", "seconds": 3 * 86400})
+    return {"file_id": uploaded.id}
+
+
+def _create(client, url: str, bodies: dict[str, dict]):
+    """Send requests, keyed by custom_id, as one batch."""
+    lines = [json.dumps({"custom_id": name, "method": "POST", "url": url, "body": body}) + "\n" for name, body in bodies.items()]
+    jsonl = client.files.create(file=("batch.jsonl", "".join(lines).encode()), purpose="batch")
+    # No retries: a timed-out create may have landed, and a retry would pay for the run twice.
+    return client.with_options(max_retries=0).batches.create(
+        input_file_id=jsonl.id, endpoint=url, completion_window="24h")
+
+
+def _results(client, batch, folder: Path):
+    """Yield (custom_id, response body, error) for each result, keeping the download in folder meanwhile."""
+    for file_id in filter(None, (batch.output_file_id, batch.error_file_id)):
+        results = folder / f"{file_id}.jsonl"
+        with client.files.with_streaming_response.content(file_id) as download:
+            download.stream_to_file(results)
+        with results.open(encoding="utf-8") as lines:
+            for line in lines:
+                result = json.loads(line)
+                response = result.get("response") or {}
+                body, error = response.get("body") or {}, None
+                if response.get("status_code") != 200:
+                    detail = result.get("error") or body.get("error") or body
+                    error = detail.get("message") or json.dumps(detail)
+                yield result["custom_id"], body, error
+        results.unlink()
+
+
+def _no_result(batch) -> str:
+    reasons = "; ".join(e.message or "" for e in batch.errors.data or []) if batch.errors else ""
+    return f"no result, batch {batch.status} {reasons}".strip()
+
+
+def half_price(client, args: argparse.Namespace) -> ImagesResponse:
+    """Draw one request as its own batch and return what a live call would."""
+    client = client.with_options(max_retries=5)  # a short network drop must not lose a paid picture
+    url, body, images, mask = _record(args)
+    if images:
+        body["images"] = [_upload(client, path) for path in images]
+    if mask:
+        body["mask"] = _upload(client, mask)
+    batch = _create(client, url, {"image": body})
+    print(f"waiting for {batch.id}", file=sys.stderr)
+    while batch.status not in FINAL:
+        time.sleep(5)
+        batch = client.batches.retrieve(batch.id)
+    with tempfile.TemporaryDirectory() as folder:
+        for _, response, error in _results(client, batch, Path(folder)):
+            if error:
+                raise ValueError(error)
+            return ImagesResponse.construct(**response)
+    raise ValueError(_no_result(batch))
+
+
 def queue(args: argparse.Namespace, out: Path) -> int:
     if not args.file:
         print("error: --queue needs -f/--file, the path to write the picture to", file=sys.stderr)
@@ -39,24 +115,18 @@ def queue(args: argparse.Namespace, out: Path) -> int:
     (root / "queue").mkdir(parents=True, exist_ok=True)
     (root / "inputs").mkdir(exist_ok=True)
 
-    def keep(handle) -> str:
+    def keep(path: Path) -> str:
         """Copy an input picture, because scripts overwrite their temporary ones."""
-        path = Path(handle.name)
         data = path.read_bytes()
         kept = root / "inputs" / (hashlib.sha256(data).hexdigest() + path.suffix)
         if not kept.exists():
             _write_whole(kept, data)
         return kept.name
 
-    # Record what a live call would send.
-    body = {}
-    recorder = SimpleNamespace(images=SimpleNamespace(generate=body.update, edit=body.update))
-    (cli.call_edit if args.image else cli.call_generate)(recorder, args)
-    body.update(body.pop("extra_body", {}))
-    images, mask = body.pop("image", []), body.pop("mask", None)
+    url, body, images, mask = _record(args)
     _save(root / "queue" / f"{uuid.uuid4().hex}.json", {
-        "url": "/v1/images/edits" if images else "/v1/images/generations",
-        "body": body, "images": [keep(h) for h in images], "mask": keep(mask) if mask else None, "out": str(out),
+        "url": url, "body": body, "images": [keep(path) for path in images],
+        "mask": keep(mask) if mask else None, "out": str(out),
     })
     print(f"queued {out}")
     return 0
@@ -72,25 +142,17 @@ def _send(client, root: Path, batches: dict) -> None:
 
     def ref(name: str) -> dict:
         if name not in uploaded:
-            uploaded[name] = client.files.create(
-                file=root / "inputs" / name, purpose="vision",
-                expires_after={"anchor": "created_at", "seconds": 3 * 86400},
-            ).id
-        return {"file_id": uploaded[name]}
+            uploaded[name] = _upload(client, root / "inputs" / name)
+        return uploaded[name]
 
     for (url, _), items in groups.items():  # one batch takes one endpoint and one model
-        lines = []
-        for stem, item in items.items():
+        for item in items.values():
             body = item["body"]
             if item["images"]:
                 body["images"] = [ref(name) for name in item["images"]]
             if item["mask"]:
                 body["mask"] = ref(item["mask"])
-            lines.append(json.dumps({"custom_id": stem, "method": "POST", "url": url, "body": body}) + "\n")
-        jsonl = client.files.create(file=("batch.jsonl", "".join(lines).encode()), purpose="batch")
-        # No retries: a timed-out create may have landed, and a retry would pay for the run twice.
-        batch = client.with_options(max_retries=0).batches.create(
-            input_file_id=jsonl.id, endpoint=url, completion_window="24h")
+        batch = _create(client, url, {stem: item["body"] for stem, item in items.items()})
         batches[batch.id] = list(items)
         _save(root / "batches.json", batches)
 
@@ -131,27 +193,14 @@ def _finish(root: Path, stem: str, response: dict, error: str | None) -> None:
 def _collect(client, root: Path, batches: dict) -> None:
     for batch_id, stems in list(batches.items()):
         batch = client.batches.retrieve(batch_id)
-        if batch.status not in ("completed", "expired", "cancelled", "failed"):
+        if batch.status not in FINAL:
             c = batch.request_counts
             print(f"{batch_id} {batch.status}" + (f": {c.completed} done, {c.failed} failed of {c.total}" if c else ""))
             continue
-        for file_id in filter(None, (batch.output_file_id, batch.error_file_id)):
-            results = root / f"{file_id}.jsonl"
-            with client.files.with_streaming_response.content(file_id) as download:
-                download.stream_to_file(results)
-            with results.open(encoding="utf-8") as lines:
-                for line in lines:
-                    result = json.loads(line)
-                    response = result.get("response") or {}
-                    body, error = response.get("body") or {}, None
-                    if response.get("status_code") != 200:
-                        detail = result.get("error") or body.get("error") or body
-                        error = detail.get("message") or json.dumps(detail)
-                    _finish(root, result["custom_id"], body, error)
-            results.unlink()
-        reasons = "; ".join(e.message or "" for e in batch.errors.data or []) if batch.errors else ""
+        for stem, response, error in _results(client, batch, root):
+            _finish(root, stem, response, error)
         for stem in stems:
-            _finish(root, stem, {}, f"no result, batch {batch.status} {reasons}".strip())
+            _finish(root, stem, {}, _no_result(batch))
         del batches[batch_id]
         _save(root / "batches.json", batches)
 
