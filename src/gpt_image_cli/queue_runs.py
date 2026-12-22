@@ -117,7 +117,7 @@ def _finish(root: Path, stem: str, response: dict, error: str | None) -> None:
                 expected_size=asked["size"],
             ):
                 print(written)
-        except (ValueError, OSError) as exc:
+        except ValueError as exc:  # a disk error stops the run instead: the request stays queued, so a rerun saves the paid picture
             error = str(exc)
     if error:
         print(f"error: {item['out']}: {error}", file=sys.stderr)
