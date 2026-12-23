@@ -298,7 +298,10 @@ def main(argv: list[str] | None = None) -> int:
             result = None
             if auto:
                 print("many pictures in a row: drawing this one at half price, up to 5 minutes; --live draws at once", file=sys.stderr)
-                result = queue_runs.half_price(client, args, limit=300)
+                try:
+                    result = queue_runs.half_price(client, args, limit=300)
+                except APIError as exc:
+                    print(f"half price failed: {exc.message}", file=sys.stderr)
                 if result is None:
                     print("no half-price picture came back: drawing it live at full price", file=sys.stderr)
             elif args.half_price or setting == "1":

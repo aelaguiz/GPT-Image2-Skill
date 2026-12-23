@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import httpx2
 import pytest
-from openai import ConflictError
+from openai import ConflictError, RateLimitError
 from openai.types import ImagesResponse
 
 from gpt_image_cli import cli, queue_runs
@@ -222,6 +222,16 @@ def test_auto_draws_live_after_an_expired_batch_but_not_after_a_refusal(client, 
     client.ends_as = "expired"
     assert draw(tmp_path) == 0
     assert client.live == 1 and not client.cancelled
+
+
+def test_auto_draws_live_when_no_batch_can_be_made(client, burst, tmp_path, monkeypatch, capsys):
+    refusal = httpx2.Response(429, request=httpx2.Request("POST", "https://offline.test"))
+    monkeypatch.setattr(client.batches, "create", lambda **_: (_ for _ in ()).throw(RateLimitError("too many batches", body=None, response=refusal)))
+    assert draw(tmp_path) == 0
+    assert client.live == 1 and "too many batches" in capsys.readouterr().err
+    monkeypatch.setenv("IMAGE_HALF_PRICE", "1")
+    assert draw(tmp_path) == 1
+    assert client.live == 1
 
 
 def test_live_wins_over_the_environment(client, burst, tmp_path, monkeypatch):
