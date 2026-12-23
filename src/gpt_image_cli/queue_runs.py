@@ -5,6 +5,7 @@
 finished, moving each request to DIR/done or DIR/failed with its usage and cost.
 Exit codes: 0 all done, 1 finished but some failed, 2 bad input, 3 some waiting.
 `gpt-image … --half-price` sends one request as its own batch and waits for it.
+IMAGE_HALF_PRICE=auto does that by itself when many requests come in a row.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from openai import APIError
 from openai.types import ImagesResponse
 
 from gpt_image_cli import cli
@@ -86,8 +88,24 @@ def _no_result(batch) -> str:
     return f"no result, batch {batch.status} {reasons}".strip()
 
 
-def half_price(client, args: argparse.Namespace) -> ImagesResponse:
-    """Draw one request as its own batch and return what a live call would."""
+def in_a_burst() -> bool:
+    """Count this request, and say whether 8 others came in the last 10 minutes."""
+    log, now = Path.home() / ".cache" / "gpt-image" / "requests.txt", time.time()
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a") as lines:
+            lines.write(f"{now}\n")
+        last = log.read_text().splitlines()[-9:]  # this one and the 8 before it
+        return len(last) == 9 and float(last[0]) > now - 600
+    except (OSError, ValueError):
+        return False
+
+
+def half_price(client, args: argparse.Namespace, limit: float | None = None) -> ImagesResponse | None:
+    """Draw one request as its own batch and return what a live call would.
+
+    With a limit in seconds, cancel the batch then, and return None if it gave no picture.
+    """
     client = client.with_options(max_retries=5)  # a short network drop must not lose a paid picture
     url, body, images, mask = _record(args)
     if images:
@@ -96,14 +114,28 @@ def half_price(client, args: argparse.Namespace) -> ImagesResponse:
         body["mask"] = _upload(client, mask)
     batch = _create(client, url, {"image": body})
     print(f"waiting for {batch.id}", file=sys.stderr)
+    deadline = time.monotonic() + limit if limit else float("inf")
     while batch.status not in FINAL:
+        if time.monotonic() >= deadline:
+            try:
+                client.batches.cancel(batch.id)
+            except APIError:
+                pass  # it may have just finished, which the next line finds out
+            batch = client.batches.retrieve(batch.id)
+            if batch.status not in FINAL:
+                return None
+            break
         time.sleep(5)
         batch = client.batches.retrieve(batch.id)
     with tempfile.TemporaryDirectory() as folder:
         for _, response, error in _results(client, batch, Path(folder)):
+            if error and limit and not response:  # the batch ended before OpenAI ran the request
+                return None
             if error:
                 raise ValueError(error)
             return ImagesResponse.construct(**response)
+    if limit:
+        return None
     raise ValueError(_no_result(batch))
 
 

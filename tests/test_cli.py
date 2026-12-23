@@ -70,6 +70,7 @@ def api(monkeypatch):
                       http_client=httpx2.Client(transport=httpx2.MockTransport(handle)))
 
     monkeypatch.setattr(cli, "OpenAI", client)
+    monkeypatch.setenv("IMAGE_HALF_PRICE", "")
     monkeypatch.setattr(cli, "_load_env_chain", lambda: None)
     monkeypatch.setenv("OPENAI_API_KEY", "offline-test")
     return calls, options

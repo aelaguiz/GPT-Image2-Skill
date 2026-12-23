@@ -108,7 +108,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--compression", dest="output_compression", type=int, help="0–100, JPEG/WebP only. Omitted by default.")
     p.add_argument("--user", help="Optional end-user identifier passed to OpenAI.")
     p.add_argument("--queue", type=Path, metavar="DIR", default=os.environ.get("IMAGE_QUEUE") or None, help="Save the request in DIR instead of drawing it; `gpt-image draw-queue DIR [--wait]` then draws the queue at half price, within 24 hours. Requires -f. Default: $IMAGE_QUEUE.")
-    p.add_argument("--half-price", action="store_true", default=os.environ.get("IMAGE_HALF_PRICE") == "1", help="Draw at half price through the Batch API and wait for the picture: usually a few minutes, up to 24 hours. --queue wins if both are set. IMAGE_HALF_PRICE=1 turns it on.")
+    price = p.add_mutually_exclusive_group()
+    price.add_argument("--half-price", action="store_true", help="Draw at half price through the Batch API and wait for the picture: usually a few minutes, up to 24 hours. --queue wins if both are set. IMAGE_HALF_PRICE=1 turns it on. IMAGE_HALF_PRICE=auto turns it on once you have asked for 8 other pictures in the last 10 minutes, and draws live if the picture takes over 5 minutes.")
+    price.add_argument("--live", action="store_true", help="Draw now at full price, whatever IMAGE_HALF_PRICE says.")
     return p.parse_args(argv)
 
 
@@ -288,12 +290,23 @@ def main(argv: list[str] | None = None) -> int:
     if not os.environ.get("OPENAI_API_KEY"):
         print("error: OPENAI_API_KEY is not set in the environment, .env, or ~/.env. Configure it locally and retry.", file=sys.stderr)
         return 2
+    from gpt_image_cli import queue_runs
+    setting = "" if args.live or args.half_price else os.environ.get("IMAGE_HALF_PRICE")
+    auto = setting == "auto" and queue_runs.in_a_burst()
     try:
         with OpenAI(max_retries=0) as client:  # No hidden retries of billable image requests.
-            if args.half_price:
-                from gpt_image_cli import queue_runs
+            result = None
+            if auto:
+                print("many pictures in a row: drawing this one at half price, up to 5 minutes; --live draws at once", file=sys.stderr)
+                try:
+                    result = queue_runs.half_price(client, args, limit=300)
+                except APIError as exc:
+                    print(f"half price failed: {exc.message}", file=sys.stderr)
+                if result is None:
+                    print("no half-price picture came back: drawing it live at full price", file=sys.stderr)
+            elif args.half_price or setting == "1":
                 result = queue_runs.half_price(client, args)
-            else:
+            if result is None:
                 result = call_edit(client, args) if args.image else call_generate(client, args)
         paths = write_outputs(
             result.data or [], out_path, args.n, expected_format=args.output_format,
