@@ -30,7 +30,7 @@ A new composition made from reference images still uses edits. Each CLI invocati
 |---|---|---|
 | `model` | IDs above | `gpt-image-2.5-flare` |
 | `prompt` | Up to 32,000 characters | Required, nonblank |
-| `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | `high`; the API default is `auto` |
+| `quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max` | `$IMAGE_QUALITY`, else `high`; the API default is `auto` |
 | `size` | `auto` or valid literal dimensions | `1024x1024`; shortcuts expanded before sending |
 | `n` | 1–10 | 1; variants from the same prompt |
 | `image` | Up to 16 PNG, JPEG or WebP files, each below 50 MB | Ordered repeatable `-i`; actual file uploads |

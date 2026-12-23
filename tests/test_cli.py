@@ -71,6 +71,7 @@ def api(monkeypatch):
 
     monkeypatch.setattr(cli, "OpenAI", client)
     monkeypatch.setenv("IMAGE_HALF_PRICE", "")
+    monkeypatch.setenv("IMAGE_QUALITY", "")
     monkeypatch.setattr(cli, "_load_env_chain", lambda: None)
     monkeypatch.setenv("OPENAI_API_KEY", "offline-test")
     return calls, options
@@ -91,6 +92,14 @@ def test_default_request_and_saved_output(api, tmp_path, capsys):
     assert len(usage_lines) == 1 and json.loads(usage_lines[0][len("usage "):])["usage"]["total_tokens"] == 352
     with Image.open(target) as image:
         assert image.format == "PNG" and image.size == (1024, 1024)
+
+
+def test_image_quality_setting_is_the_default_and_an_explicit_quality_wins(api, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("IMAGE_QUALITY", "medium")
+    assert cli.main(["-p", "A ceramic mug", "-f", str(tmp_path / "draft.png")]) == 0
+    assert api[0][0][1]["quality"] == "medium" and "--quality high" in capsys.readouterr().err
+    assert cli.main(["-p", "A ceramic mug", "--quality", "high", "-f", str(tmp_path / "kept.png")]) == 0
+    assert api[0][1][1]["quality"] == "high" and "IMAGE_QUALITY" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("model", sorted(cli.IMAGE_25_MODELS))
