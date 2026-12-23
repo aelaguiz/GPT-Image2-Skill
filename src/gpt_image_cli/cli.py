@@ -99,7 +99,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("-m", "--mask", type=Path, help="PNG alpha mask for the first PNG input: transparent = edit, opaque = preserve.")
     p.add_argument("--model", default=DEFAULT_MODEL, help=f"Explicit model ID. Default: {DEFAULT_MODEL}; Sunburst: gpt-image-2.5-sunburst.")
     p.add_argument("--size", default=DEFAULT_SIZE, help="auto, WIDTHxHEIGHT, or 1k/2k/4k/portrait/landscape/square/wide/tall. Default: 1024x1024. 2.5: 16px multiples, max edge 3840, max ratio 3:1, 655360–8294400 pixels; above 3686400 experimental.")
-    p.add_argument("--quality", default="high", choices=["auto", "low", "medium", "high", "xhigh", "max"], help="Default high (API default auto). xhigh/max require 2.5; compare results, latency, and cost.")
+    p.add_argument("--quality", choices=["auto", "low", "medium", "high", "xhigh", "max"], help="Default $IMAGE_QUALITY, else high (API default auto). xhigh/max require 2.5; compare results, latency, and cost.")
     p.add_argument("-n", "--n", type=int, default=1, help="Output variants for this prompt, 1–10. Default 1.")
     p.add_argument("--background", choices=["auto", "opaque", "transparent"], help="Default API auto. transparent requires PNG or WebP.")
     p.add_argument("--moderation", choices=["auto", "low"], help="Generation default low; edits use API default unless explicitly set.")
@@ -283,10 +283,14 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    _load_env_chain()
+    if args.quality is None:
+        args.quality = os.environ.get("IMAGE_QUALITY") or "high"
+        if args.quality != "high":
+            print(f"quality {args.quality}, from IMAGE_QUALITY: draw the picture you keep with --quality high", file=sys.stderr)
     if args.queue:
         from gpt_image_cli import queue_runs
         return queue_runs.queue(args, out_path)
-    _load_env_chain()
     if not os.environ.get("OPENAI_API_KEY"):
         print("error: OPENAI_API_KEY is not set in the environment, .env, or ~/.env. Configure it locally and retry.", file=sys.stderr)
         return 2

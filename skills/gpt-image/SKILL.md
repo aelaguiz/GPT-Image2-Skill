@@ -40,6 +40,12 @@ The launcher resolves repo-local Python module → installed module → PATH com
 
 Keep setup proportional to the request. Use existing tools and credentials. Do not overwrite shared skill folders or create secret files during ordinary generation. A requested setup/update authorizes the corresponding installation work. This skill owns direct Images API execution. If the user chooses a host-managed image tool, use that tool's contract and report only the model selection it actually exposes. Do not promise that a host's generic image tool selects Flare or Sunburst. Extracting a reusable prompt from an image without generating an output belongs to `get-prompt-from-image`.
 
+## Draft at medium, keep at high
+
+Drafts and rounds of changes draw at `--quality medium`; most of them are thrown away, and one costs about a quarter of a `high` picture (1 cent against 4 at 1024×1536, before references). Draw the picture you keep at `--quality high`, as an edit of the draft that was accepted: a fresh draw would be a new picture nobody has looked at. When the question is whether small type or fine detail matches a real screen and `medium` can't show it, use `high` for that comparison.
+
+Agents' machines set `IMAGE_QUALITY=medium`, so a command without `--quality` draws a draft and says so. An explicit `--quality` always wins.
+
 ## Half price for runs that can wait
 
 OpenAI's Batch API draws the same pictures on the same models at half price, but promises them only within 24 hours. Draw live when someone is waiting.
@@ -58,7 +64,7 @@ gpt-image -p 'YOUR BRIEF' -f image.png --queue run/ && gpt-image draw-queue run/
 | Control | CLI behavior |
 |---|---|
 | `--model` | Flare by default; Sunburst and explicit model IDs pass through. Dated 2.5 snapshots are documented in [model-api.md](references/model-api.md). |
-| `--quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max`; CLI default `high`, API default `auto`. `xhigh`/`max` are 2.5 controls. |
+| `--quality` | `auto`, `low`, `medium`, `high`, `xhigh`, `max`; CLI default `$IMAGE_QUALITY`, else `high`; API default `auto`. `xhigh`/`max` are 2.5 controls. |
 | `--size` | `auto`, literal `WIDTHxHEIGHT`, or a shortcut below. Match the actual canvas to the requested ratio. |
 | `-i, --image` / `-m, --mask` | Repeat `-i` in prompt order; mask applies to the first input. A mask guides an edit; it does not guarantee unchanged pixels elsewhere. |
 | `--background` / `--format` | `auto`, `opaque`, `transparent`; PNG/JPEG/WebP. Real transparency needs PNG/WebP and `--background transparent` on each applicable call. |
@@ -75,7 +81,7 @@ Other options: required `-p/--prompt`; `-f/--file`; `-n/--n` (1–10); JPEG/WebP
 
 For 3:4 use `1152x1536`; for 4:3 use `1536x1152`; for 2:1 use `2048x1024`. A camera resolution mentioned in a prompt does not set API dimensions. Outputs above 3,686,400 pixels are experimental. Do not choose `4k` just because the deliverable is a hero image or a print asset.
 
-Use the existing high default for the first migration comparison, with prompt, references, size and format held constant. If a requirement fails, compare `xhigh` or `max` before expanding the prompt. Once an output meets the brief, lower quality may reduce latency/cost. Inspect the result; no quality setting guarantees exact lettering or identity. `-n` produces variants of one request, not a coordinated sequence of different scenes.
+Use `--quality high` for the first migration comparison, with prompt, references, size and format held constant. If a requirement fails, compare `xhigh` or `max` before expanding the prompt. Once an output meets the brief, lower quality may reduce latency/cost. Inspect the result; no quality setting guarantees exact lettering or identity. `-n` produces variants of one request, not a coordinated sequence of different scenes.
 
 ## Credentials, errors, and files
 
