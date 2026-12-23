@@ -45,6 +45,7 @@ Keep setup proportional to the request. Use existing tools and credentials. Do n
 OpenAI's Batch API draws the same pictures on the same models at half price, but promises them only within 24 hours. Draw live when someone is waiting.
 
 - **`--half-price`** (or `IMAGE_HALF_PRICE=1`): for a script that checks each picture as it goes. The command waits, then behaves like a live call. Each picture usually takes up to a few minutes, so run several at once and in the background.
+- **`IMAGE_HALF_PRICE=auto`**: draws live until you have asked for 8 other pictures in the last 10 minutes, then draws the next ones at half price. If a picture takes over 5 minutes, it is drawn live instead. `--live` draws at once at full price, whatever the environment says.
 - **`--queue DIR`** (or `IMAGE_QUEUE=DIR`): for a set of pictures nobody checks one by one. It needs `-f` and saves each request; draw the first few live to check the prompt. Then `draw-queue` sends them all and writes each picture to its `-f` path. Without `--wait` it makes one pass and exits `3` while some are waiting; run it again to collect.
 
 ```bash
