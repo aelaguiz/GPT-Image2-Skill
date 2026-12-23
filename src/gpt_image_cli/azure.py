@@ -1,9 +1,9 @@
-"""Draw on our Azure startup credit before paying OpenAI.
+"""Try an Azure OpenAI address before OpenAI.
 
-IMAGE_AZURE is "address key" for our Azure resource, or a path to a file with that line. Azure
-serves the same models at the same speed, so callers need no change. It draws 10 pictures a minute
-for each model, for everyone together, so a picture waits up to a minute for its turn. Whatever
-Azure won't draw goes the way it went before.
+IMAGE_AZURE is "address key", or a path to a file with that line; a path to no file means no Azure.
+Azure serves the same models at the same speed, so callers need no change. It allows a few pictures
+a minute for each model, so one waits up to a minute for its turn. Whatever Azure won't draw goes to
+OpenAI as it would have.
 """
 from __future__ import annotations
 
@@ -45,5 +45,5 @@ def draw(args: argparse.Namespace, call: Any) -> Any:
         reason = exc.message
     finally:
         args.model = asked
-    print(f"not drawn on the Azure credit ({reason}): drawing it on OpenAI", file=sys.stderr)
+    print(f"not drawn on Azure ({reason}): drawing it on OpenAI", file=sys.stderr)
     return None
