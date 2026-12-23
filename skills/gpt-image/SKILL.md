@@ -46,6 +46,10 @@ Drafts and rounds of changes draw at `--quality medium`; most of them are thrown
 
 Agents' machines set `IMAGE_QUALITY=medium`, so a command without `--quality` draws a draft and says so. An explicit `--quality` always wins.
 
+## Free on our Azure credit first
+
+Agents' machines set `IMAGE_AZURE`, so each picture is tried on our Azure startup credit before OpenAI. It is the same model, at the same speed, for no cash. You change nothing. Azure draws 10 pictures a minute for each model across all of us, so in a busy spell yours waits up to a minute for its turn; `--live` never waits. When Azure can't draw one, the command says why and OpenAI draws it, at half price in a burst. Azure can't write WebP, so ask for PNG or JPEG unless the job needs WebP. To compare with OpenAI, put an empty `IMAGE_AZURE=` before the command.
+
 ## Half price for runs that can wait
 
 OpenAI's Batch API draws the same pictures on the same models at half price, but promises them only within 24 hours. Draw live when someone is waiting.

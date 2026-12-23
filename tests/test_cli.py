@@ -71,6 +71,7 @@ def api(monkeypatch):
 
     monkeypatch.setattr(cli, "OpenAI", client)
     monkeypatch.setenv("IMAGE_HALF_PRICE", "")
+    monkeypatch.setenv("IMAGE_AZURE", "")
     monkeypatch.setenv("IMAGE_QUALITY", "")
     monkeypatch.setattr(cli, "_load_env_chain", lambda: None)
     monkeypatch.setenv("OPENAI_API_KEY", "offline-test")
