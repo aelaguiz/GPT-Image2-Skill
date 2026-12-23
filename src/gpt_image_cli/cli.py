@@ -294,15 +294,15 @@ def main(argv: list[str] | None = None) -> int:
     if not os.environ.get("OPENAI_API_KEY"):
         print("error: OPENAI_API_KEY is not set in the environment, .env, or ~/.env. Configure it locally and retry.", file=sys.stderr)
         return 2
-    from gpt_image_cli import azure_credit, queue_runs
+    from gpt_image_cli import azure, queue_runs
     setting = "" if args.live or args.half_price else os.environ.get("IMAGE_HALF_PRICE")
     auto = setting == "auto" and queue_runs.in_a_burst()
     try:
         with OpenAI(max_retries=0) as client:  # No hidden retries of billable image requests.
-            result = azure_credit.draw(args, call_edit if args.image else call_generate)
-            paid_by = "azure credit" if result else "openai"
+            result = azure.draw(args, call_edit if args.image else call_generate)
+            paid_by = "azure" if result else "openai"
             if result:
-                pass  # the credit paid, so there is no price to choose
+                pass  # Azure drew it, so there is no price to choose
             elif auto:
                 print("many pictures in a row: drawing this one at half price, up to 5 minutes; --live draws at once", file=sys.stderr)
                 try:
