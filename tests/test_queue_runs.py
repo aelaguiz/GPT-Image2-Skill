@@ -85,6 +85,7 @@ class StandIn:
 def client(monkeypatch, tmp_path):
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("IMAGE_HALF_PRICE", "")
+    monkeypatch.setenv("IMAGE_AZURE", "")
     stand_in = StandIn()
     monkeypatch.setattr(cli, "OpenAI", lambda **_: stand_in)
     monkeypatch.setattr(cli, "_load_env_chain", lambda: None)
