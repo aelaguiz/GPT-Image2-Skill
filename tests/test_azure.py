@@ -4,22 +4,24 @@ from types import SimpleNamespace
 
 import httpx2
 import pytest
-from openai import BadRequestError, RateLimitError
+from openai import AuthenticationError, BadRequestError, RateLimitError
 from test_cli import api, png  # noqa: F401
 
 from gpt_image_cli import azure as azure_module
 from gpt_image_cli import cli
+from gpt_image_cli.azure import USED_UP
 
 DATED = "gpt-image-2.5-flare-2026-09-08"
 
 
 @pytest.fixture
 def azure(api, monkeypatch):  # noqa: F811
-    """Our Azure resource. `refuse` holds the errors it answers with, in turn; `asked` is every (address, key, model) tried."""
+    """The addresses we set, Azure alone unless a test adds keys. `refuse` holds the errors they answer with, in turn, a string
+    being the code of a rate limit; `asked` is every (address, key, model) tried."""
     state = SimpleNamespace(asked=[], refuse=[], slept=[], openai=api[0])
 
     class Azure:
-        def __init__(self, base_url, api_key, max_retries, timeout):
+        def __init__(self, base_url, api_key, max_retries, timeout=None):
             assert max_retries == 0
             self.address, self.key, self.images = base_url, api_key, self
 
@@ -33,8 +35,9 @@ def azure(api, monkeypatch):  # noqa: F811
             state.asked.append((self.address, self.key, values["model"]))
             if state.refuse:
                 error = state.refuse.pop(0)
+                code, error = (error, RateLimitError) if isinstance(error, str) else (None, error)
                 response = httpx2.Response(429 if error is RateLimitError else 400, request=httpx2.Request("POST", self.address))
-                raise error("Azure said no", response=response, body=None)
+                raise error("they said no", response=response, body={"code": code})
             return SimpleNamespace(data=[SimpleNamespace(b64_json=base64.b64encode(png()).decode())], usage={"output_tokens": 340})
 
     monkeypatch.setattr(azure_module, "OpenAI", Azure)
@@ -83,7 +86,7 @@ def test_what_azure_will_not_draw_goes_straight_to_openai_as_asked(azure, tmp_pa
     azure.refuse = [BadRequestError]
     assert draw(tmp_path, "--model", DATED) == 0
     assert len(azure.asked) == 1 and azure.asked[0] == ("https://one.example/openai/v1/", "key-1", "gpt-image-2.5-flare")
-    assert azure.openai[0][1]["model"] == DATED and "Azure said no" in paid_by(capsys)[1]
+    assert azure.openai[0][1]["model"] == DATED and "they said no" in paid_by(capsys)[1]
 
 
 def test_the_setting_can_name_a_file_and_empty_or_no_file_turns_it_off(azure, tmp_path, monkeypatch):
@@ -94,3 +97,40 @@ def test_the_setting_can_name_a_file_and_empty_or_no_file_turns_it_off(azure, tm
         azure.openai.clear()
         monkeypatch.setenv("IMAGE_AZURE", off)
         assert draw(tmp_path) == 0 and len(azure.asked) == 1 and len(azure.openai) == 1
+
+
+@pytest.fixture
+def keys(azure, monkeypatch):
+    """Two OpenAI accounts ahead of Azure. Returns the keys tried, in order."""
+    monkeypatch.setenv("IMAGE_OPENAI_KEYS", "first=key-a second=key-b")
+    return lambda: [key for _, key, _ in azure.asked]
+
+
+def test_an_account_draws_until_its_balance_runs_out(azure, keys, tmp_path, capsys):
+    assert draw(tmp_path, "--model", DATED) == 0
+    assert azure.asked == [("https://api.openai.com/v1", "key-a", DATED)] and paid_by(capsys)[0] == "first"
+    for refuse, who in (([USED_UP], "second"), ([AuthenticationError], "second"), ([USED_UP] * 2, "azure"), ([USED_UP] * 2 + [BadRequestError], "openai")):
+        azure.refuse = refuse
+        assert draw(tmp_path) == 0 and paid_by(capsys)[0] == who
+    assert not azure.slept and len(azure.openai) == 1
+
+
+def test_a_speed_limit_waits_and_never_moves_to_another_openai_account(azure, keys, tmp_path, capsys):
+    azure.refuse = [RateLimitError] * 3
+    assert draw(tmp_path) == 0 and keys() == ["key-a"] * 4 and paid_by(capsys)[0] == "first"
+    azure.refuse = [RateLimitError]
+    assert draw(tmp_path, "--live") == 0 and keys()[4:] == ["key-a", "key-1"] and paid_by(capsys)[0] == "azure"
+    azure.refuse = [RateLimitError] * 2
+    assert draw(tmp_path, "--live") == 1 and "RateLimitError" in capsys.readouterr().err
+    assert "key-b" not in keys() and not azure.openai
+
+
+def test_what_an_account_refuses_to_draw_fails_as_it_would_on_your_own_key(azure, keys, tmp_path):
+    azure.refuse = [BadRequestError]
+    assert draw(tmp_path) == 1 and keys() == ["key-a"] and not azure.openai
+
+
+def test_the_file_can_hold_both_settings(azure, tmp_path, monkeypatch):
+    (tmp_path / "images.env").write_text('IMAGE_AZURE="https://one.example key-1"\nIMAGE_OPENAI_KEYS="first=key-a"\n')
+    monkeypatch.setenv("IMAGE_AZURE", str(tmp_path / "images.env"))
+    assert draw(tmp_path) == 0 and azure.asked[0][1] == "key-a"

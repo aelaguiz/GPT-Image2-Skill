@@ -46,9 +46,9 @@ Drafts and rounds of changes draw at `--quality medium`; most of them are thrown
 
 Agents' machines set `IMAGE_QUALITY=medium`, so a command without `--quality` draws a draft and says so. An explicit `--quality` always wins.
 
-## Azure first, where a machine sets it
+## Other accounts first, where a machine sets them
 
-When `IMAGE_AZURE` is set, each picture is tried on that Azure OpenAI address before OpenAI. It is the same model at the same speed, and you change nothing. Azure draws only a few pictures a minute, so in a busy spell yours waits up to a minute for its turn; `--live` never waits. When Azure can't draw one, the command says why and OpenAI draws it, at half price in a burst. Azure can't write WebP, so ask for PNG or JPEG unless the job needs WebP. The `usage` line's `paid_by` says who drew it. To go straight to OpenAI, put an empty `IMAGE_AZURE=` before the command.
+A machine can set other places to draw before your own `OPENAI_API_KEY`. It is the same model at the same speed, and you change nothing. `IMAGE_OPENAI_KEYS` (`name=key name=key`) lists OpenAI accounts, used in that order, each until its balance runs out. `IMAGE_AZURE` (`address key`) is an Azure OpenAI address, tried after them. Both lines can sit in one file, with `IMAGE_AZURE` set to its path. In a busy spell your picture waits up to a minute for its turn; `--live` never waits. When Azure can't draw one, the command says why and your own key draws it, at half price in a burst. Azure can't write WebP. The `usage` line's `paid_by` names who drew it: an account from the list, `azure`, or `openai` for your own key. To go straight to your own key, put an empty `IMAGE_AZURE=` before the command; if `IMAGE_OPENAI_KEYS` is set outside the file, empty it too.
 
 ## Half price for runs that can wait
 
