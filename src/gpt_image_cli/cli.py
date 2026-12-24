@@ -299,10 +299,9 @@ def main(argv: list[str] | None = None) -> int:
     auto = setting == "auto" and queue_runs.in_a_burst()
     try:
         with OpenAI(max_retries=0) as client:  # No hidden retries of billable image requests.
-            result = azure.draw(args, call_edit if args.image else call_generate)
-            paid_by = "azure" if result else "openai"
+            result, paid_by = azure.draw(args, call_edit if args.image else call_generate)
             if result:
-                pass  # Azure drew it, so there is no price to choose
+                pass  # drawn on an address this machine sets, so there is no price to choose
             elif auto:
                 print("many pictures in a row: drawing this one at half price, up to 5 minutes; --live draws at once", file=sys.stderr)
                 try:
