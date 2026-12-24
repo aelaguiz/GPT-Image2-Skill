@@ -5,12 +5,16 @@ IMAGE_OPENAI_KEYS is "name=key name=key", OpenAI accounts used in that order, ea
 runs out. IMAGE_AZURE is "address key", an Azure OpenAI address, tried after them. They serve the same
 models at the same speed, so callers need no change.
 
+A machine whose callers belong to different companies can name the ones these are for: IMAGE_ONLY_FOR is
+the first 12 characters of the SHA-256 of each such OPENAI_API_KEY, with spaces between.
+
 A picture waits up to a minute when an account is at its speed limit, and never moves to another
 OpenAI account because of one.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import random
 import re
@@ -28,6 +32,9 @@ USED_UP = "credit_balance_exhausted"  # OpenAI sends this as a rate limit too, t
 def draw(args: argparse.Namespace, call: Any) -> tuple[Any, str]:
     """Return what a live call would and who drew it, or (None, "openai") to use the caller's own key."""
     settings: Any = os.environ
+    only_for = (settings.get("IMAGE_ONLY_FOR") or "").split()
+    if only_for and hashlib.sha256(settings["OPENAI_API_KEY"].encode()).hexdigest()[:12] not in only_for:
+        return None, "openai"
     path = os.path.expandvars(settings.get("IMAGE_AZURE") or "")  # a caller may copy the setting with its $NAMES unfilled
     if path.startswith(("~", "/")):
         path = Path(path).expanduser()
