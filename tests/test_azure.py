@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 from types import SimpleNamespace
 
@@ -143,3 +144,12 @@ def test_the_file_can_hold_both_settings(azure, tmp_path, monkeypatch):
     (tmp_path / "images.env").write_text('IMAGE_AZURE="https://one.example key-1"\nIMAGE_OPENAI_KEYS="first=key-a"\n')
     monkeypatch.setenv("IMAGE_AZURE", str(tmp_path / "images.env"))
     assert draw(tmp_path) == 0 and azure.asked[0][1] == "key-a"
+
+
+@pytest.mark.parametrize("key,payer", [("ours", "azure"), ("another-company", "openai")])
+def test_accounts_set_for_some_keys_draw_only_for_those(azure, tmp_path, monkeypatch, capsys, key, payer):
+    monkeypatch.setenv("OPENAI_API_KEY", key)
+    monkeypatch.setenv("IMAGE_ONLY_FOR", f"0123456789ab {hashlib.sha256(b'ours').hexdigest()[:12]}")
+    assert draw(tmp_path) == 0
+    assert paid_by(capsys)[0] == payer
+    assert len(azure.asked) == (payer == "azure")
