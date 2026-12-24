@@ -10,6 +10,7 @@
 - Add half-price runs through OpenAI's Batch API: `--queue DIR` (or `IMAGE_QUEUE`) saves requests and `gpt-image draw-queue DIR [--wait]` draws them within 24 hours. `--half-price` (or `IMAGE_HALF_PRICE=1`) draws one request the same way and waits for its picture.
 - Add `IMAGE_HALF_PRICE=auto`, which draws at half price once 8 other pictures were asked for in the last 10 minutes, and draws live if one takes over 5 minutes. Add `--live` to draw at once at full price. `IMAGE_HALF_PRICE` now also works from `.env` and `~/.env`.
 - Add `IMAGE_OPENAI_KEYS`, OpenAI accounts drawn on in order, each until its balance runs out, and `IMAGE_AZURE`, an Azure OpenAI address tried after them. The caller's own key draws what they can't.
+- Fill in `$NAMES` left in the `IMAGE_AZURE` file path, and say on stderr when that file is missing, instead of quietly drawing on the caller's own key.
 
 ## v0.2.0 — 2026-04-25
 

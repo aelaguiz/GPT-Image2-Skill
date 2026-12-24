@@ -28,8 +28,12 @@ USED_UP = "credit_balance_exhausted"  # OpenAI sends this as a rate limit too, t
 def draw(args: argparse.Namespace, call: Any) -> tuple[Any, str]:
     """Return what a live call would and who drew it, or (None, "openai") to use the caller's own key."""
     settings: Any = os.environ
-    if (settings.get("IMAGE_AZURE") or "").startswith(("~", "/")):
-        settings = dotenv_values(Path(settings["IMAGE_AZURE"]).expanduser())
+    path = os.path.expandvars(settings.get("IMAGE_AZURE") or "")  # a caller may copy the setting with its $NAMES unfilled
+    if path.startswith(("~", "/")):
+        path = Path(path).expanduser()
+        if not path.is_file():
+            print(f"IMAGE_AZURE names a file that isn't there ({path}): drawing on your own OPENAI_API_KEY", file=sys.stderr)
+        settings = dotenv_values(path)
     at_limit = None
     for entry in (settings.get("IMAGE_OPENAI_KEYS") or "").split():
         name, key = entry.split("=", 1)

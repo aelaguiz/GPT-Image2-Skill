@@ -89,14 +89,23 @@ def test_what_azure_will_not_draw_goes_straight_to_openai_as_asked(azure, tmp_pa
     assert azure.openai[0][1]["model"] == DATED and "they said no" in paid_by(capsys)[1]
 
 
-def test_the_setting_can_name_a_file_and_empty_or_no_file_turns_it_off(azure, tmp_path, monkeypatch):
+def test_the_setting_can_name_a_file_and_empty_or_no_file_turns_it_off(azure, tmp_path, monkeypatch, capsys):
     (tmp_path / "images.env").write_text('IMAGE_AZURE="https://one.example key-1"\n')
     monkeypatch.setenv("IMAGE_AZURE", str(tmp_path / "images.env"))
     assert draw(tmp_path) == 0 and len(azure.asked) == 1 and not azure.openai
-    for off in ("", str(tmp_path / "no-such.env")):
+    for off, said in (("", False), (str(tmp_path / "no-such.env"), True), (f"{tmp_path}/images-${{NOT_SET}}.env", True)):
         azure.openai.clear()
+        capsys.readouterr()
         monkeypatch.setenv("IMAGE_AZURE", off)
         assert draw(tmp_path) == 0 and len(azure.asked) == 1 and len(azure.openai) == 1
+        assert ("names a file that isn't there" in capsys.readouterr().err) is said
+
+
+def test_the_file_name_can_hold_a_variable_the_caller_left_unfilled(azure, tmp_path, monkeypatch):
+    (tmp_path / "images-ours.env").write_text('IMAGE_AZURE="https://one.example key-1"\n')
+    monkeypatch.setenv("TEAM", "ours")
+    monkeypatch.setenv("IMAGE_AZURE", f"{tmp_path}/images-${{TEAM}}.env")
+    assert draw(tmp_path) == 0 and len(azure.asked) == 1 and not azure.openai
 
 
 @pytest.fixture
