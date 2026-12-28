@@ -63,6 +63,8 @@ gpt-image -p 'YOUR BRIEF' -f image.png --half-price
 gpt-image -p 'YOUR BRIEF' -f image.png --queue run/ && gpt-image draw-queue run/ --wait
 ```
 
+Stopping a run doesn't stop the pictures already asked for. OpenAI finishes and bills them, and the call log never shows them, so the log then reads lower than the bill. Letting the pictures in progress finish first keeps the two equal.
+
 ## Controls that change the result
 
 | Control | CLI behavior |
