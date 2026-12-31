@@ -8,7 +8,7 @@ metadata: {"openclaw":{"requires":{"anyBins":["gpt-image","uv","uvx"]},"primaryE
 
 **Requirements:** Python 3.11+ and gpt-image-cli 0.3.0+ or uv/uvx. Requires `OPENAI_API_KEY`; API calls may incur charges.
 
-Produce a usable image from the user's brief and references with the packaged `gpt-image` CLI. The default is **`gpt-image-2.5-flare`**, quality **high**, **1024×1024**, one image. Honor an explicit model choice; use `gpt-image-2.5-sunburst` when requested or when comparison shows it improves a requirement that Flare missed. Never silently substitute another model after an API error.
+Produce a usable image from the user's brief and references with the packaged `gpt-image` CLI. The default is **`gpt-image-2.5-flare`**, quality **high**, **1024×1024**, one image. Honor an explicit model choice; use `gpt-image-2.6-sunburst`, the newest Sunburst, when requested or when comparison shows it improves a requirement that Flare missed. For a finished picture people will see, follow your company's own choice of model and name it with `--model`. Never silently substitute another model after an API error.
 
 At Poker Skill, which image model does which job is `PG-2213`; the exceptions to editing in GPT Image are in `PG-5553`, and a picture for an ad or a post is made by `PROC-8`.
 

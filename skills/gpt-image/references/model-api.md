@@ -8,6 +8,7 @@ Checked **2026-09-08** against current OpenAI documentation. This file owns mode
 |---|---|---|
 | Default | `gpt-image-2.5-flare` | General generation/editing; speed-oriented 2.5 variant |
 | Explicit alternative | `gpt-image-2.5-sunburst` | Compare when precision or visual quality remains unmet |
+| Newer versions | `gpt-image-2.6-sunburst`, `gpt-image-2.6-flare` | Name one with `--model`; the CLI passes it through (seen in the [images guide](https://developers.openai.com/api/docs/guides/image-generation) December 31, 2026) |
 | Pinned Flare | `gpt-image-2.5-flare-2026-09-08` | Reproducible version selection |
 | Pinned Sunburst | `gpt-image-2.5-sunburst-2026-09-08` | Reproducible version selection |
 | Historical baseline | `gpt-image-2` | Explicit compatibility or controlled migration comparison |
