@@ -10,6 +10,8 @@ metadata: {"openclaw":{"requires":{"anyBins":["gpt-image","uv","uvx"]},"primaryE
 
 Produce a usable image from the user's brief and references with the packaged `gpt-image` CLI. The default is **`gpt-image-2.5-flare`**, quality **high**, **1024×1024**, one image. Honor an explicit model choice; use `gpt-image-2.5-sunburst` when requested or when comparison shows it improves a requirement that Flare missed. Never silently substitute another model after an API error.
 
+At Poker Skill, which image model does which job is `PG-2213`; the exceptions to editing in GPT Image are in `PG-5553`, and a picture for an ad or a post is made by `PROC-8`.
+
 ## Work through the image
 
 1. **Understand the deliverable.** Identify the intended use, subject, required copy, composition, output format and any constraints that affect the picture. A clear request is enough to proceed. Resolve ordinary design choices yourself; ask only when a missing answer materially affects the result and cannot be inferred.
